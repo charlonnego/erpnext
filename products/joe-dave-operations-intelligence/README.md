@@ -27,6 +27,8 @@ The seven operational areas now have dedicated authenticated UI workspaces and t
 
 The live schema includes additive migrations 0002 through 0005. Existing finance tables are preserved; compatibility tables are used where the original schema has a different shape. No demonstration business records were seeded.
 
+Migration 0006 adds `jd_legal_acceptances`, an append-only-by-application signup evidence table. Apply it to the target D1 database before deploying the Worker version that enforces mandatory acceptance. The current linked Terms and Privacy pages are **draft placeholders** and must not be treated as approved production terms; keep public signup/deployment disabled until the complete legal text and operator/privacy particulars have been reviewed and approved.
+
 ## Release limits and safeguards
 
 - Payroll currently calculates **base salary only**. PAYE, pension, statutory deductions, tax compliance and bank-file/payment integration must be configured and independently validated before real payroll runs.

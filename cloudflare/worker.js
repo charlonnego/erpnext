@@ -70,7 +70,7 @@ export default {async fetch(req,env){
  let stage="request";
  try{
   if(path==="/auth/register"&&req.method==="POST"){
-   stage="register.read";const b=await readJson(req);if(!b||!validText(b.email,254)||!/^\S+@\S+\.\S+$/.test(b.email)||typeof b.password!=="string"||b.password.length<12||b.password.length>200||!validText(b.business_name,160))return json({error:"Provide a valid email, business name and password of at least 12 characters."},400,origin);
+   stage="register.read";const b=await readJson(req);if(!b||!validText(b.email,254)||!/^\S+@\S+\.\S+$/.test(b.email)||typeof b.password!=="string"||b.password.length<12||b.password.length>200||!validText(b.business_name,160)||b.legal_acceptance?.accepted!==true||b.legal_acceptance?.terms_version!=="2026-12-28-draft-0.1"||b.legal_acceptance?.privacy_version!=="2026-12-28-draft-0.1")return json({error:"Provide valid account details and affirmatively accept the current Terms and acknowledge the Privacy Notice."},400,origin);
    const email=b.email.trim().toLowerCase(),currency=String(b.currency_code||"NGN").toUpperCase();if(!currencies.includes(currency))return json({error:"Unsupported currency code."},400,origin);
    stage="register.lookup";const exists=await env.DB.prepare("SELECT id FROM jd_users WHERE email=?").bind(email).first();if(exists)return json({error:"An account with this email already exists."},409,origin);
    stage="register.password_hash";const userId=uid(),businessId=uid(),token=hex(crypto.getRandomValues(new Uint8Array(32))),ph=await hashPassword(b.password),name=(b.display_name||b.business_name).trim().slice(0,160);
@@ -80,7 +80,8 @@ export default {async fetch(req,env){
     env.DB.prepare("INSERT INTO jd_business_memberships(id,business_id,user_id,role) VALUES(?,?,?,'owner')").bind(uid(),businessId,userId),
     env.DB.prepare("INSERT INTO jd_business_subscriptions(business_id,plan_code,status) VALUES(?,'pilot','pilot')").bind(businessId),
     env.DB.prepare("INSERT INTO jd_sessions(token_hash,user_id,business_id,expires_at) VALUES(?,?,?,?)").bind(await digest(token),userId,businessId,new Date(Date.now()+7*86400000).toISOString()),
-    env.DB.prepare("INSERT INTO jd_audit_events(id,business_id,actor_id,action,entity_type,entity_id,details_json) VALUES(?,?,?,?,?,?,?)").bind(uid(),businessId,userId,"account.created","business",businessId,"{}")
+    env.DB.prepare("INSERT INTO jd_audit_events(id,business_id,actor_id,action,entity_type,entity_id,details_json) VALUES(?,?,?,?,?,?,?)").bind(uid(),businessId,userId,"account.created","business",businessId,"{}"),
+    env.DB.prepare("INSERT INTO jd_legal_acceptances(id,user_id,business_id,terms_version,privacy_version,terms_hash,privacy_hash,accepted_at,acceptance_method) VALUES(?,?,?,?,?,?,?,?,?)").bind(uid(),userId,businessId,"2026-12-28-draft-0.1","2026-12-28-draft-0.1","532d41af6b9cd02db63f87a979123f89287554b9f00b146c9281198aaf70d092","666d58600039431a43e217fd2f8813d615445200bbaebd82678ad2ef8614826d",new Date().toISOString(),"signup_checkbox")
    ]);}catch(e){console.error("jd_register_persist_failed",JSON.stringify({stage,name:e?.name||"Error",message:String(e?.message||"unknown").slice(0,180)}));return json({error:"Account could not be created. If this email is new, try again; otherwise sign in."},409,origin);}
    return json({token,user:{id:userId,email},business:{id:businessId,display_name:name,currency_code:currency}},201,origin);
   }
